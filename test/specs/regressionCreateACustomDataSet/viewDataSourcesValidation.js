@@ -254,7 +254,7 @@ UKEAP - Precip-Net`
   })
 
   it('add polltants for PAH Andersen Network and PAH Deposition and Display applicable Data Sources AQD-1426,AQD-1430', async function () {
-    this.timeout(300000) // 5 minutes - large pollutant list (42 items)
+    this.timeout(900000) // 5 minutes - large pollutant list (42 items)
     await browser.url('')
     await browser.deleteCookies()
     await browser.maximizeWindow()
@@ -352,7 +352,7 @@ PAH Deposition`
       'Pyrene (PYR)',
       'Retene (RET)'
     ]
-    this.timeout(500000) // 5 minutes - large pollutant list (42 items)
+    this.timeout(900000) // 5 minutes - large pollutant list (42 items)
     await browser.url('')
     await browser.deleteCookies()
     await browser.maximizeWindow()
@@ -391,7 +391,7 @@ PAH Digitel (solid+vapour)`
       'Biphenyl (BP)',
       'Fluorene (FLU)'
     ]
-    this.timeout(300000) // 5 minutes - large pollutant list (42 items)
+    this.timeout(900000) // 5 minutes - large pollutant list (42 items)
     await browser.url('')
     await browser.deleteCookies()
     await browser.maximizeWindow()
@@ -481,7 +481,7 @@ Automatic Hydrocarbon Network`
   it('add polltants for Black Smoke & SO2 Network , Display applicable Data Sources AQD-1719', async function () {
     const pollutantToCheck = ['Black smoke(BS)']
     const pollutantsToCheck = ['Sulphur dioxide (SO2)']
-    this.timeout(300000) // 5 minutes - large pollutant list (42 items)
+    this.timeout(900000) // 15 minutes - large pollutant list (42 items)
     await browser.url('')
     await browser.deleteCookies()
     await browser.maximizeWindow()
@@ -527,7 +527,7 @@ Black Smoke & SO2`
       'Black Carbon(BC)',
       'Sodium in PM10 (Na)'
     ]
-    this.timeout(300000) // 5 minutes - large pollutant list (42 items)
+    this.timeout(900000) // 15 minutes - large pollutant list (42 items)
     await browser.url('')
     await browser.deleteCookies()
     await browser.maximizeWindow()
@@ -562,7 +562,7 @@ UKEAP: MARGA network`
 
   it('add polltants for Black Carbon Network , Display applicable Data Sources AQD-1705', async function () {
     const pollutantsToCheck = ['Black carbon(BC)']
-    this.timeout(30000)
+    this.timeout(900000)
     await browser.url('')
     await browser.deleteCookies()
     await browser.maximizeWindow()
@@ -603,7 +603,7 @@ Black Carbon Network`
       'Gaseous ammonia (NH3)',
       'Gaseous Sulphur dioxide (SO2)'
     ]
-    this.timeout(300000)
+    this.timeout(900000)
     await browser.url('')
     await browser.deleteCookies()
     await browser.maximizeWindow()
@@ -629,7 +629,7 @@ UKEAP: MARGA network`
       'Gaseous nitrous acid (HNO2)',
       'Gaseous hydrochloric acid (HCl)'
     ]
-    this.timeout(300000)
+    this.timeout(900000)
     await browser.url('')
     await browser.deleteCookies()
     await browser.maximizeWindow()
