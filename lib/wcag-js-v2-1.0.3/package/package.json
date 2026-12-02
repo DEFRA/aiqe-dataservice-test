@@ -1,0 +1,30 @@
+{
+  "name": "wcag-js-v2",
+  "version": "1.0.3",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "axe-core": "^4.10.2",
+    "date-fns": "^4.1.0",
+    "globals": "^17.0.0",
+    "lighthouse": "^12.8.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.2",
+    "@wdio/cli": "^9.24.0",
+    "@wdio/globals": "9.9.1",
+    "@wdio/local-runner": "^9.24.0",
+    "esbuild": "^0.25.1",
+    "eslint": "^9.39.2"
+  }
+}

@@ -70,9 +70,7 @@ export const config = {
   // then the current working directory is where your `package.json` resides, so `wdio`
   // will be called from there.
   //
-  specs: [
-    './test/specs/regressionCreateACustomDataSet/viewDataSourcesValidation.js'
-  ],
+  specs: ['./test/specs/accessibilityTests/accessibilityValidation.js'],
   // Patterns to exclude.
   exclude: [],
   // injectGlobals: false,
@@ -120,7 +118,8 @@ export const config = {
               '--disable-infobars',
               '--disable-gpu',
               '--window-size=1920,1080',
-              '--force-device-scale-factor=1'
+              '--force-device-scale-factor=1',
+              '--remote-debugging-port=9222'
             ],
             prefs: {
               'download.default_directory': path.resolve(
@@ -171,7 +170,7 @@ export const config = {
   // with `/`, the base url gets prepended, not including the path portion of your baseUrl.
   // If your `url` parameter starts without a scheme or `/` (like `some/path`), the base url
   // gets prepended directly.
-  baseUrl: 'https://aqie-dataselector-frontend.prod.cdp-int.defra.cloud/',
+  baseUrl: 'https://aqie-dataselector-frontend.dev.cdp-int.defra.cloud/',
   //
   // Default timeout for all waitFor* commands.
   waitforTimeout: 30000,
