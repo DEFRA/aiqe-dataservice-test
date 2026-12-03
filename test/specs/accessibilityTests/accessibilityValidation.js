@@ -289,6 +289,43 @@ describe('Accessibility Testing', () => {
     await analyseAccessibility('')
   })
 
+  it('AQD-1828, Update page titles to match H1 headings Data Selector journey', async () => {
+    await browser.url('')
+    await waitForPageLoad()
+    await dismissCookieBanner()
+    await startNowPage.getStartNowBtn.click()
+    await hubPage.getCreateCustomDataSet.click()
+    const CreateCustomDataSetpageTitle = await browser.getTitle()
+    const expectedCreateCustomDataSetpageTitle =
+      'Create a custom dataset | Get air pollution data - GOV.UK'
+    expect(CreateCustomDataSetpageTitle).toEqual(
+      expectedCreateCustomDataSetpageTitle
+    )
+
+    await customselectionPage.getAddPollutantLink.click()
+    const AddPollutantPageTitle = await browser.getTitle()
+    const expectedAddPollutantPageTitle =
+      'Add pollutant(s) | Get air pollution data - GOV.UK'
+    expect(AddPollutantPageTitle).toEqual(expectedAddPollutantPageTitle)
+    await addPollutantPage.getAddPollutantOption.click()
+    await addPollutantPage.addPollutant('sulphur dioxide')
+    await common.continueButton.click()
+
+    await customselectionPage.getAddChangeYearLink.click()
+    const AddYearPageTitle = await browser.getTitle()
+    const expectedAddYearPageTitle =
+      'Add time period | Get air pollution data - GOV.UK'
+    expect(AddYearPageTitle).toEqual(expectedAddYearPageTitle)
+    await addYearPage.getYearToDateOption.click()
+    await addYearPage.continueButton.click()
+
+    await customselectionPage.getAddChangeLocationLink.click()
+    const AddLocationPageTitle = await browser.getTitle()
+    const expectedAddLocationPageTitle =
+      'Add location(s) | Get air pollution data - GOV.UK'
+    expect(AddLocationPageTitle).toEqual(expectedAddLocationPageTitle)
+  })
+
   after(async () => {
     await generateAccessibilityReports('accessibility-tests')
     generateAccessibilityReportIndex()
