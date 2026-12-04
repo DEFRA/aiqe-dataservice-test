@@ -463,18 +463,26 @@ PAH Digitel (solid+vapour)`
     await browser.maximizeWindow()
     await startNowPage.startNowBtnClick()
     await hubPage.getCreateCustomDataSet.click()
-    for (const pollutant of pollutantsToCheck) {
+    for (const [index, pollutant] of pollutantsToCheck.entries()) {
+      const startedAt = Date.now()
       await customselectionPage.getClearSelectionsLink.click()
       await customselectionPage.getAddPollutantLink.click()
       await addPollutantPage.getAddPollutantOption.click()
       await addPollutantPage.addPollutant(pollutant)
       await common.continueButton.click()
-      await common.legalWait()
-      const dataSource = await customselectionPage.getDataSourcesValue.getText()
       const expectedDataSource = `Near real-time data from Defra
 Automatic Hydrocarbon Network`
 
-      await expect(dataSource).toMatch(expectedDataSource)
+      // Waits (up to waitforTimeout) for the data sources to show, rather than
+      // a fixed pause for every pollutant - 41 fixed pauses add up
+      await expect(customselectionPage.getDataSourcesValue).toHaveText(
+        expect.stringContaining(expectedDataSource)
+      )
+      // Progress, so a timeout shows how far it got and which pollutant is slow
+      // eslint-disable-next-line no-console
+      console.log(
+        `[AQD-1357] ${index + 1}/${pollutantsToCheck.length} ${pollutant} - ${((Date.now() - startedAt) / 1000).toFixed(1)}s`
+      )
     }
   })
 
@@ -525,7 +533,8 @@ Black Smoke & SO2`
       'Particulate ammonium (NH4)',
       'Calcium in precipitation (Ca)',
       'Black Carbon(BC)',
-      'Sodium in PM10 (Na)'
+      'Sodium in PM10 (Na)',
+      'Elemental mercury (Hg)'
     ]
     this.timeout(900000) // 15 minutes - large pollutant list (42 items)
     await browser.url('')
@@ -555,9 +564,10 @@ PAH Digitel (solid phase)
 PAH Digitel (solid+vapour)
 Black Carbon Network
 Black Smoke & SO2
-UKEAP: MARGA network`
+UKEAP: MARGA network
+UKEAP: Rural Mercury network`
 
-    await expect(dataSource).toMatch(expectedDataSource)
+    await expect(dataSource).toBe(expectedDataSource)
   })
 
   it('add polltants for Black Carbon Network , Display applicable Data Sources AQD-1705', async function () {
@@ -647,6 +657,33 @@ UKEAP - Acid Gas & Aerosol Network
 UKEAP: MARGA network`
 
       await expect(dataSource).toMatch(expectedDataSource)
+    }
+  })
+
+  it('AQD-1810, add polltants for only UKEAP Network: Rural Mercury Network , Display applicable Data Sources', async function () {
+    const pollutantsToCheck = [
+      'Elemental mercury (Hg)',
+      'Mercury in PM2.5 (Hg)',
+      'Reactive mercury (Hg)',
+      'Total gaseous mercury (TGM)'
+    ]
+    this.timeout(900000)
+    await browser.url('')
+    await browser.deleteCookies()
+    await browser.maximizeWindow()
+    await startNowPage.startNowBtnClick()
+    await hubPage.getCreateCustomDataSet.click()
+    for (const pollutant of pollutantsToCheck) {
+      await customselectionPage.getClearSelectionsLink.click()
+      await customselectionPage.getAddPollutantLink.click()
+      await addPollutantPage.getAddPollutantOption.click()
+      await addPollutantPage.addPollutant(pollutant)
+      await common.continueButton.click()
+      const dataSource = await customselectionPage.getDataSourcesValue.getText()
+      const expectedDataSource = `Other data from Defra
+UKEAP: Rural Mercury network`
+
+      await expect(dataSource).toBe(expectedDataSource)
     }
   })
 })
