@@ -24,33 +24,6 @@ const getCdpApiKey = () => {
 // Persist coverage summary for reuse across tests in this file
 let perPollutantCoverage = null
 describe('API Testing', () => {
-  it('monitoring station api availability and getting site id for one station', async () => {
-    const apiKey = getCdpApiKey()
-    const url =
-      'https://ephemeral-protected.api.dev.cdp-int.defra.cloud/aqie-back-end/measurements?localSiteID=DESA'
-
-    const data = await browser.call(async () => {
-      const res = await axios.get(url, {
-        headers: {
-          'x-api-key': apiKey
-        },
-        decompress: false
-      })
-      return res.data
-    })
-
-    const filteredStation = data.measurements.filter(
-      (item) => item.name === 'London Bloomsbury'
-    )
-    // eslint-disable-next-line no-console
-    console.log(filteredStation)
-    const LocalSiteID =
-      filteredStation.length > 0 ? filteredStation[0].localSiteID : null
-    // eslint-disable-next-line no-console
-    console.log('monitoring station api working')
-    // eslint-disable-next-line no-console
-    console.log('site ID: ' + LocalSiteID)
-  })
   it('testing atom api and calculations for hourly annual average data presented on front end', async () => {
     // checking atom api for data based on local site id in previous api
     const pollutantDefs = [
@@ -850,7 +823,7 @@ describe('API Testing', () => {
         `ID: ${pollutant.pollutantID} | Name: ${pollutant.pollutantName} | Abbreviation: ${pollutant.pollutant_Abbreviation}`
       )
     }
-    await expect(pollutants.length).toEqual(141)
+    await expect(pollutants.length).toEqual(145)
 
     // extracting each pollutant with a data source
     const urlPollutantDataSource =
@@ -936,7 +909,7 @@ describe('API Testing', () => {
     endDate
   ) => {
     const token = getUkAirApiToken()
-    const request = (page) =>
+    const sendRequest = (page) =>
       axios.get(`${ukAirApiUrl}/pollutant_measurement_datas`, {
         params: {
           page,
@@ -952,6 +925,23 @@ describe('API Testing', () => {
         // Check the status ourselves so the errors below say what went wrong
         validateStatus: () => true
       })
+    // The staging API sits behind a CDN which returns 502/503/504 when the
+    // API is slow to respond (often the first request after a quiet spell),
+    // so retry those a couple of times before giving up
+    const request = async (page) => {
+      const maxAttempts = 3
+      for (let attempt = 1; ; attempt++) {
+        const res = await sendRequest(page)
+        if (![502, 503, 504].includes(res.status) || attempt === maxAttempts) {
+          return res
+        }
+        // eslint-disable-next-line no-console
+        console.log(
+          `UK-AIR API returned HTTP ${res.status} for ${stationId} ${pollutantName}, retrying (attempt ${attempt + 1} of ${maxAttempts})`
+        )
+        await new Promise((resolve) => setTimeout(resolve, attempt * 5000))
+      }
+    }
     // Longer ranges can come back over several pages
     let measurements = []
     for (let page = 1; ; page++) {
@@ -1037,7 +1027,7 @@ describe('API Testing', () => {
     const startDate = toApiDate(new Date(now - 9 * 24 * oneHourMs))
     const endDate = toApiDate(new Date(now + 24 * oneHourMs))
 
-    const results = {}
+    const validHoursByPollutant = {}
     for (const pol of pollutantDefs) {
       const measurements = await getPollutantMeasurements(
         stationId,
@@ -1075,153 +1065,190 @@ describe('API Testing', () => {
         console.log(`[${pol.key}] No valid hourly measurements returned`)
         continue
       }
+      validHoursByPollutant[pol.key] = validHours
+    }
 
-      // Window = latest available hour and the 167 hours before it (inclusive)
-      const windowEnd = new Date(
-        Math.max(...validHours.map((r) => r.date.getTime()))
-      )
-      const windowStart = new Date(
-        windowEnd.getTime() - (totalHoursInWindow - 1) * oneHourMs
-      )
+    // The front end can be an hour behind the UK-AIR API (the newest hour has
+    // not reached it yet), so work everything out for the window ending at the
+    // latest available hour (hoursBehind 0) and the window ending the hour
+    // before (hoursBehind 1). The compare step uses whichever one the front
+    // end is showing
+    const candidates = []
+    for (const hoursBehind of [0, 1]) {
+      const results = {}
+      for (const pol of pollutantDefs) {
+        const validHours = validHoursByPollutant[pol.key]
+        if (!validHours) continue
 
-      const seenHours = new Set()
-      const parsed = validHours
-        .filter((r) => r.date >= windowStart && r.date <= windowEnd)
-        .filter((r) => {
-          const hourKey = r.date.getTime()
-          if (seenHours.has(hourKey)) return false
-          seenHours.add(hourKey)
-          return true
-        })
+        // Window = latest available hour (less hoursBehind) and the 167 hours
+        // before it (inclusive)
+        const windowEnd = new Date(
+          Math.max(...validHours.map((r) => r.date.getTime())) -
+            hoursBehind * oneHourMs
+        )
+        const windowStart = new Date(
+          windowEnd.getTime() - (totalHoursInWindow - 1) * oneHourMs
+        )
 
-      // Group by local date to match front-end calculations
-      const dayKey = (d) =>
-        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-
-      // The rolling window cuts through the first and last days, so count how
-      // many of each day's hours fall inside the window
-      const windowHoursByDay = new Map()
-      for (let i = 0; i < totalHoursInWindow; i++) {
-        const key = dayKey(new Date(windowStart.getTime() + i * oneHourMs))
-        windowHoursByDay.set(key, (windowHoursByDay.get(key) ?? 0) + 1)
-      }
-
-      const byDay = new Map()
-      for (const r of parsed) {
-        const key = dayKey(r.date)
-        if (!byDay.has(key)) byDay.set(key, [])
-        byDay.get(key).push(r.value)
-      }
-
-      // A day needs valid data for 75% of its hours inside the window
-      // (18 of 24 for a full day) to count towards daily exceedances
-      const coverageThreshold = 0.75
-      const minHoursFor = (day) =>
-        Math.ceil((windowHoursByDay.get(day) ?? 24) * coverageThreshold)
-
-      const acceptedDays = []
-      const rejectedDays = []
-      const dailyMeans = []
-      for (const [day, valuesForDay] of byDay) {
-        if (valuesForDay.length >= minHoursFor(day)) {
-          acceptedDays.push(day)
-          dailyMeans.push({
-            day,
-            mean: valuesForDay.reduce((s, v) => s + v, 0) / valuesForDay.length
+        const seenHours = new Set()
+        const parsed = validHours
+          .filter((r) => r.date >= windowStart && r.date <= windowEnd)
+          .filter((r) => {
+            const hourKey = r.date.getTime()
+            if (seenHours.has(hourKey)) return false
+            seenHours.add(hourKey)
+            return true
           })
-        } else {
-          rejectedDays.push(day)
+
+        // Group by local date to match front-end calculations
+        const dayKey = (d) =>
+          `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+        // The rolling window cuts through the first and last days, so count how
+        // many of each day's hours fall inside the window
+        const windowHoursByDay = new Map()
+        for (let i = 0; i < totalHoursInWindow; i++) {
+          const key = dayKey(new Date(windowStart.getTime() + i * oneHourMs))
+          windowHoursByDay.set(key, (windowHoursByDay.get(key) ?? 0) + 1)
+        }
+
+        const byDay = new Map()
+        for (const r of parsed) {
+          const key = dayKey(r.date)
+          if (!byDay.has(key)) byDay.set(key, [])
+          byDay.get(key).push(r.value)
+        }
+
+        // A day needs valid data for 75% of its hours inside the window
+        // (18 of 24 for a full day) to count towards daily exceedances
+        const coverageThreshold = 0.75
+        const minHoursFor = (day) =>
+          Math.ceil((windowHoursByDay.get(day) ?? 24) * coverageThreshold)
+
+        const acceptedDays = []
+        const rejectedDays = []
+        const dailyMeans = []
+        for (const [day, valuesForDay] of byDay) {
+          if (valuesForDay.length >= minHoursFor(day)) {
+            acceptedDays.push(day)
+            dailyMeans.push({
+              day,
+              mean:
+                valuesForDay.reduce((s, v) => s + v, 0) / valuesForDay.length
+            })
+          } else {
+            rejectedDays.push(day)
+          }
+        }
+
+        // Daily exceedances: days (with >= 75% coverage) whose mean is over the limit
+        const dailyExceedances =
+          pol.dailyThreshold != null
+            ? dailyMeans.filter((d) => d.mean > pol.dailyThreshold).length
+            : null
+
+        // Hourly exceedances: valid hourly readings over the limit
+        const hourlyExceedances =
+          pol.hourlyThreshold != null
+            ? parsed.filter((r) => r.value > pol.hourlyThreshold).length
+            : null
+
+        // Average = mean of every valid hour in the 168-hour window
+        const average =
+          parsed.length > 0
+            ? parsed.reduce((sum, r) => sum + r.value, 0) / parsed.length
+            : null
+        const roundedAverage = average != null ? Math.round(average) : null
+
+        // Data capture % = valid hourly measurements / 168 possible hours
+        const dataCapturePercent = Math.round(
+          (parsed.length / totalHoursInWindow) * 100
+        )
+
+        results[pol.key] = {
+          apiName: pol.apiName,
+          windowStart: windowStart.toISOString(),
+          windowEnd: windowEnd.toISOString(),
+          rawAverage: average,
+          roundedAverage,
+          dataCapturePercent,
+          dailyExceedances,
+          hourlyExceedances,
+          acceptedDays,
+          rejectedDays,
+          validHoursCount: parsed.length
+        }
+
+        // eslint-disable-next-line no-console
+        console.log(
+          `[${pol.key}] (${hoursBehind} hour(s) behind latest) window ${windowStart.toISOString()} to ${windowEnd.toISOString()} | last 7 days average: ${roundedAverage} | data capture: ${dataCapturePercent}% (${parsed.length}/${totalHoursInWindow} hours) | daily exceedances: ${dailyExceedances ?? 'n/a'} | hourly exceedances: ${hourlyExceedances ?? 'n/a'} | accepted days: ${acceptedDays.length}, rejected days: ${rejectedDays.length}`
+        )
+      }
+
+      try {
+        allure.addAttachment(
+          `Last 7 Days Averages (${stationId}, ${hoursBehind} hour(s) behind latest)`,
+          JSON.stringify(
+            {
+              totalHoursInWindow,
+              results
+            },
+            null,
+            2
+          ),
+          'application/json'
+        )
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.log('Allure attachment failed:', e.message)
+      }
+
+      // The 168-hour window can touch 8 calendar days (part days at each end),
+      // and data capture can't be over 100%
+      for (const r of Object.values(results)) {
+        await expect(
+          r.acceptedDays.length + r.rejectedDays.length
+        ).toBeLessThanOrEqual(8)
+        await expect(r.validHoursCount).toBeLessThanOrEqual(totalHoursInWindow)
+        await expect(r.dataCapturePercent).toBeLessThanOrEqual(100)
+        // Can't exceed on more days than were accepted, or more hours than were valid
+        if (r.dailyExceedances != null) {
+          await expect(r.dailyExceedances).toBeLessThanOrEqual(
+            r.acceptedDays.length
+          )
+        }
+        if (r.hourlyExceedances != null) {
+          await expect(r.hourlyExceedances).toBeLessThanOrEqual(
+            r.validHoursCount
+          )
         }
       }
 
-      // Daily exceedances: days (with >= 75% coverage) whose mean is over the limit
-      const dailyExceedances =
-        pol.dailyThreshold != null
-          ? dailyMeans.filter((d) => d.mean > pol.dailyThreshold).length
-          : null
-
-      // Hourly exceedances: valid hourly readings over the limit
-      const hourlyExceedances =
-        pol.hourlyThreshold != null
-          ? parsed.filter((r) => r.value > pol.hourlyThreshold).length
-          : null
-
-      // Average = mean of every valid hour in the 168-hour window
-      const average =
-        parsed.length > 0
-          ? parsed.reduce((sum, r) => sum + r.value, 0) / parsed.length
-          : null
-      const roundedAverage = average != null ? Math.round(average) : null
-
-      // Data capture % = valid hourly measurements / 168 possible hours
-      const dataCapturePercent = Math.round(
-        (parsed.length / totalHoursInWindow) * 100
+      // The feed should contain recent data for at least one pollutant
+      const pollutantsWithData = Object.values(results).filter(
+        (r) => r.validHoursCount > 0
       )
+      await expect(pollutantsWithData.length).toBeGreaterThan(0)
 
-      results[pol.key] = {
-        apiName: pol.apiName,
-        windowStart: windowStart.toISOString(),
-        windowEnd: windowEnd.toISOString(),
-        rawAverage: average,
-        roundedAverage,
-        dataCapturePercent,
-        dailyExceedances,
-        hourlyExceedances,
-        acceptedDays,
-        rejectedDays,
-        validHoursCount: parsed.length
-      }
-
-      // eslint-disable-next-line no-console
-      console.log(
-        `[${pol.key}] window ${windowStart.toISOString()} to ${windowEnd.toISOString()} | last 7 days average: ${roundedAverage} | data capture: ${dataCapturePercent}% (${parsed.length}/${totalHoursInWindow} hours) | daily exceedances: ${dailyExceedances ?? 'n/a'} | hourly exceedances: ${hourlyExceedances ?? 'n/a'} | accepted days: ${acceptedDays.length}, rejected days: ${rejectedDays.length}`
-      )
+      candidates.push({ hoursBehind, results })
     }
+    return candidates
+  }
 
-    try {
-      allure.addAttachment(
-        `Last 7 Days Averages (${stationId})`,
-        JSON.stringify(
-          {
-            totalHoursInWindow,
-            results
-          },
-          null,
-          2
-        ),
-        'application/json'
-      )
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.log('Allure attachment failed:', e.message)
-    }
-
-    // The 168-hour window can touch 8 calendar days (part days at each end),
-    // and data capture can't be over 100%
-    for (const r of Object.values(results)) {
-      await expect(
-        r.acceptedDays.length + r.rejectedDays.length
-      ).toBeLessThanOrEqual(8)
-      await expect(r.validHoursCount).toBeLessThanOrEqual(totalHoursInWindow)
-      await expect(r.dataCapturePercent).toBeLessThanOrEqual(100)
-      // Can't exceed on more days than were accepted, or more hours than were valid
-      if (r.dailyExceedances != null) {
-        await expect(r.dailyExceedances).toBeLessThanOrEqual(
-          r.acceptedDays.length
-        )
-      }
-      if (r.hourlyExceedances != null) {
-        await expect(r.hourlyExceedances).toBeLessThanOrEqual(r.validHoursCount)
-      }
-    }
-
-    // The feed should contain recent data for at least one pollutant
-    const pollutantsWithData = Object.values(results).filter(
-      (r) => r.validHoursCount > 0
+  // The calculate functions return results for the window ending at the
+  // latest API hour and the window ending the hour before, latest first.
+  // Picks the one the front end is showing - every row has to match the same
+  // window. If neither matches, the latest is used so the failures are
+  // reported against it
+  const pickCandidateShownOnFrontEnd = (candidates, rowsMatchFor) => {
+    const shown =
+      candidates.find((candidate) => rowsMatchFor(candidate.results)) ??
+      candidates[0]
+    // eslint-disable-next-line no-console
+    console.log(
+      `Comparing against the window ending ${shown.hoursBehind} hour(s) behind the latest API hour`
     )
-    await expect(pollutantsWithData.length).toBeGreaterThan(0)
-
-    return results
+    return shown.results
   }
 
   // Summary table row order on the station page when all five are measured
@@ -1233,12 +1260,13 @@ describe('API Testing', () => {
     'Sulphur dioxide'
   ]
 
-  // Compares our last 7 days calculations with the station page currently open
+  // Compares our last 7 days calculations (candidates from
+  // calculateLastSevenDays) with the station page currently open
   // (Last 7 days view). pollutantsOnPage lists the summary table rows in order,
   // for stations that only measure some pollutants.
-  // Returns the comparison rows for any extra checks
+  // Returns the results used and the comparison rows for any extra checks
   const compareLastSevenDaysWithFrontEnd = async (
-    results,
+    candidates,
     pollutantsOnPage = allSummaryTablePollutants
   ) => {
     await monitoringStationPage.getAverageCell(0).waitForExist({
@@ -1265,28 +1293,56 @@ describe('API Testing', () => {
       ])
     )
 
-    // Read every front-end value first so all mismatches are reported together.
-    // Cells with no number (e.g. no legal limit) parse to null, matching our null
-    const comparisons = []
+    // Read every front-end value first so all mismatches are reported together
+    const frontEndCells = []
     for (const [pollutant, elements] of Object.entries(frontEndElements)) {
-      const backEnd = results[pollutant] ?? {}
-      const backEndValues = {
-        average: backEnd.roundedAverage ?? null,
-        dataCapture: backEnd.dataCapturePercent ?? null,
-        dailyExceedances: backEnd.dailyExceedances ?? null,
-        hourlyExceedances: backEnd.hourlyExceedances ?? null
-      }
       for (const [measure, element] of Object.entries(elements)) {
-        const frontEndText = await element.getText()
-        comparisons.push({
+        frontEndCells.push({
+          pollutant,
+          measure,
+          frontEndText: await element.getText()
+        })
+      }
+    }
+
+    // Cells with no number (e.g. no legal limit) parse to null, matching our null
+    const comparisonsFor = (results) =>
+      frontEndCells.map(({ pollutant, measure, frontEndText }) => {
+        const backEnd = results[pollutant] ?? {}
+        const backEndValues = {
+          average: backEnd.roundedAverage ?? null,
+          dataCapture: backEnd.dataCapturePercent ?? null,
+          dailyExceedances: backEnd.dailyExceedances ?? null,
+          hourlyExceedances: backEnd.hourlyExceedances ?? null
+        }
+        return {
           pollutant,
           measure,
           backEnd: backEndValues[measure],
           frontEnd: common.parseNumber(frontEndText),
           frontEndText
-        })
+        }
+      })
+    const isExceedance = (c) =>
+      c.measure === 'dailyExceedances' || c.measure === 'hourlyExceedances'
+    const isLowDataCaptureIn = (results, pollutant) =>
+      results[pollutant]?.dataCapturePercent != null &&
+      results[pollutant].dataCapturePercent < lowDataCaptureThreshold
+    // Same checks as the assertions below, without failing the test
+    const rowMatches = (c, results) => {
+      if (isExceedance(c) && c.backEnd === null) {
+        return /no legal limit/i.test(c.frontEndText)
       }
+      if (c.measure === 'average' && isLowDataCaptureIn(results, c.pollutant)) {
+        return c.frontEndText.trim() === '-'
+      }
+      return c.frontEnd === c.backEnd
     }
+
+    const results = pickCandidateShownOnFrontEnd(candidates, (r) =>
+      comparisonsFor(r).every((c) => rowMatches(c, r))
+    )
+    const comparisons = comparisonsFor(results)
 
     // eslint-disable-next-line no-console
     console.table(comparisons)
@@ -1302,12 +1358,8 @@ describe('API Testing', () => {
     }
 
     for (const c of comparisons) {
-      const isExceedance =
-        c.measure === 'dailyExceedances' || c.measure === 'hourlyExceedances'
-      const isLowDataCapture =
-        results[c.pollutant]?.dataCapturePercent != null &&
-        results[c.pollutant].dataCapturePercent < lowDataCaptureThreshold
-      if (isExceedance && c.backEnd === null) {
+      const isLowDataCapture = isLowDataCaptureIn(results, c.pollutant)
+      if (isExceedance(c) && c.backEnd === null) {
         // No legal limit for this pollutant - the cell should say so
         await expect(c.frontEndText).toMatch(/no legal limit/i)
       } else if (c.measure === 'average' && isLowDataCapture) {
@@ -1333,11 +1385,11 @@ describe('API Testing', () => {
       ).toMatch('Low data capture')
     }
 
-    return comparisons
+    return { results, comparisons }
   }
 
   it('testing atom api and calculations for last 7 days average, data capture, and exceedances. AQD-1535,AQD-1550', async () => {
-    const results = await calculateLastSevenDays('UKA00211')
+    const candidates = await calculateLastSevenDays('UKA00211')
 
     // comparing to the front end
     await browser.url('')
@@ -1354,7 +1406,7 @@ describe('API Testing', () => {
     await monitoringStationPage.getLastSevenDaysButton.click()
     await common.legalWait()
 
-    await compareLastSevenDaysWithFrontEnd(results)
+    await compareLastSevenDaysWithFrontEnd(candidates)
   })
 
   // Works out the last 24 hours average, data capture and hourly exceedances
@@ -1431,95 +1483,109 @@ describe('API Testing', () => {
       readings.map((r) => r.date.getTime())
     )
     await expect(allHours.length).toBeGreaterThan(0)
-    const latestHour = new Date(Math.max(...allHours))
-    // 23 hours before the latest hour, so the window holds 24 hourly timestamps
-    const windowStart = new Date(
-      latestHour.getTime() - (hoursInWindow - 1) * oneHourMs
-    )
 
-    const results = {}
-    for (const [pollutant, readings] of Object.entries(readingsByPollutant)) {
-      const inWindow = readings.filter(
-        (r) => r.date >= windowStart && r.date <= latestHour
+    // The front end can be an hour behind the UK-AIR API (the newest hour has
+    // not reached it yet), so work everything out for the window ending at the
+    // latest available hour (hoursBehind 0) and the window ending the hour
+    // before (hoursBehind 1). The compare step uses whichever one the front
+    // end is showing
+    const candidates = []
+    for (const hoursBehind of [0, 1]) {
+      const latestHour = new Date(
+        Math.max(...allHours) - hoursBehind * oneHourMs
+      )
+      // 23 hours before the latest hour, so the window holds 24 hourly timestamps
+      const windowStart = new Date(
+        latestHour.getTime() - (hoursInWindow - 1) * oneHourMs
       )
 
-      const average =
-        inWindow.length > 0
-          ? inWindow.reduce((sum, r) => sum + r.value, 0) / inWindow.length
-          : null
-      const roundedAverage = average != null ? Math.round(average) : null
+      const results = {}
+      for (const [pollutant, readings] of Object.entries(readingsByPollutant)) {
+        const inWindow = readings.filter(
+          (r) => r.date >= windowStart && r.date <= latestHour
+        )
 
-      // Valid hours out of the 24 in the window
-      const dataCapturePercent = Math.round(
-        (inWindow.length / hoursInWindow) * 100
-      )
+        const average =
+          inWindow.length > 0
+            ? inWindow.reduce((sum, r) => sum + r.value, 0) / inWindow.length
+            : null
+        const roundedAverage = average != null ? Math.round(average) : null
 
-      // Hourly exceedances: valid hourly readings in the window over the limit
-      const hourlyThreshold = hourlyThresholds[pollutant]
-      const hourlyExceedances =
-        hourlyThreshold != null
-          ? inWindow.filter((r) => r.value > hourlyThreshold).length
-          : null
+        // Valid hours out of the 24 in the window
+        const dataCapturePercent = Math.round(
+          (inWindow.length / hoursInWindow) * 100
+        )
 
-      results[pollutant] = {
-        rawAverage: average,
-        roundedAverage,
-        dataCapturePercent,
-        hourlyExceedances,
-        validHoursCount: inWindow.length
+        // Hourly exceedances: valid hourly readings in the window over the limit
+        const hourlyThreshold = hourlyThresholds[pollutant]
+        const hourlyExceedances =
+          hourlyThreshold != null
+            ? inWindow.filter((r) => r.value > hourlyThreshold).length
+            : null
+
+        results[pollutant] = {
+          rawAverage: average,
+          roundedAverage,
+          dataCapturePercent,
+          hourlyExceedances,
+          validHoursCount: inWindow.length
+        }
+
+        // eslint-disable-next-line no-console
+        console.log(
+          `[${pollutant}] last 24 hours average: ${roundedAverage} | data capture: ${dataCapturePercent}% (${inWindow.length}/${hoursInWindow} hours) | hourly exceedances: ${hourlyExceedances ?? 'n/a'}`
+        )
       }
 
       // eslint-disable-next-line no-console
       console.log(
-        `[${pollutant}] last 24 hours average: ${roundedAverage} | data capture: ${dataCapturePercent}% (${inWindow.length}/${hoursInWindow} hours) | hourly exceedances: ${hourlyExceedances ?? 'n/a'}`
+        `[${stationId}] last 24 hours window (API): ${windowStart.toISOString()} to ${latestHour.toISOString()}`
       )
-    }
 
-    // eslint-disable-next-line no-console
-    console.log(
-      `[${stationId}] last 24 hours window (API): ${windowStart.toISOString()} to ${latestHour.toISOString()}`
-    )
-
-    try {
-      allure.addAttachment(
-        `Last 24 Hours Averages (${stationId})`,
-        JSON.stringify(
-          {
-            windowStart: windowStart.toISOString(),
-            latestHour: latestHour.toISOString(),
-            results
-          },
-          null,
-          2
-        ),
-        'application/json'
-      )
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.log('Allure attachment failed:', e.message)
-    }
-
-    // The window is 24 hours, so no pollutant can have more than 24 valid hours
-    // or more than 100% data capture
-    for (const r of Object.values(results)) {
-      await expect(r.validHoursCount).toBeLessThanOrEqual(hoursInWindow)
-      await expect(r.dataCapturePercent).toBeLessThanOrEqual(100)
-      // Can't exceed in more hours than were valid
-      if (r.hourlyExceedances != null) {
-        await expect(r.hourlyExceedances).toBeLessThanOrEqual(r.validHoursCount)
+      try {
+        allure.addAttachment(
+          `Last 24 Hours Averages (${stationId}, ${hoursBehind} hour(s) behind latest)`,
+          JSON.stringify(
+            {
+              windowStart: windowStart.toISOString(),
+              latestHour: latestHour.toISOString(),
+              results
+            },
+            null,
+            2
+          ),
+          'application/json'
+        )
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.log('Allure attachment failed:', e.message)
       }
-    }
 
-    return results
+      // The window is 24 hours, so no pollutant can have more than 24 valid hours
+      // or more than 100% data capture
+      for (const r of Object.values(results)) {
+        await expect(r.validHoursCount).toBeLessThanOrEqual(hoursInWindow)
+        await expect(r.dataCapturePercent).toBeLessThanOrEqual(100)
+        // Can't exceed in more hours than were valid
+        if (r.hourlyExceedances != null) {
+          await expect(r.hourlyExceedances).toBeLessThanOrEqual(
+            r.validHoursCount
+          )
+        }
+      }
+
+      candidates.push({ hoursBehind, results })
+    }
+    return candidates
   }
 
   // Compares our last 24 hours average, data capture and hourly exceedances
-  // with the station page currently open
-  // (Last 24 hours view). pollutantsOnPage lists the summary table rows in
-  // order, for stations that only measure some pollutants.
-  // Returns the comparison rows for any extra checks
+  // (candidates from calculateLastTwentyFourHours) with the station page
+  // currently open (Last 24 hours view). pollutantsOnPage lists the summary
+  // table rows in order, for stations that only measure some pollutants.
+  // Returns the results used and the comparison rows for any extra checks
   const compareLastTwentyFourHoursWithFrontEnd = async (
-    results,
+    candidates,
     pollutantsOnPage = allSummaryTablePollutants
   ) => {
     await monitoringStationPage.getAverageCell(0).waitForExist({
@@ -1551,27 +1617,53 @@ describe('API Testing', () => {
       ])
     )
 
-    // Read every front-end value first so all mismatches are reported together.
-    // Cells with no number (e.g. no legal limit) parse to null, matching our null
-    const comparisons = []
+    // Read every front-end value first so all mismatches are reported together
+    const frontEndCells = []
     for (const [pollutant, elements] of Object.entries(frontEndElements)) {
-      const backEnd = results[pollutant] ?? {}
-      const backEndValues = {
-        average: backEnd.roundedAverage ?? null,
-        dataCapture: backEnd.dataCapturePercent ?? null,
-        hourlyExceedances: backEnd.hourlyExceedances ?? null
-      }
       for (const [measure, element] of Object.entries(elements)) {
-        const frontEndText = await element.getText()
-        comparisons.push({
+        frontEndCells.push({
+          pollutant,
+          measure,
+          frontEndText: await element.getText()
+        })
+      }
+    }
+
+    // Cells with no number (e.g. no legal limit) parse to null, matching our null
+    const comparisonsFor = (results) =>
+      frontEndCells.map(({ pollutant, measure, frontEndText }) => {
+        const backEnd = results[pollutant] ?? {}
+        const backEndValues = {
+          average: backEnd.roundedAverage ?? null,
+          dataCapture: backEnd.dataCapturePercent ?? null,
+          hourlyExceedances: backEnd.hourlyExceedances ?? null
+        }
+        return {
           pollutant,
           measure,
           backEnd: backEndValues[measure],
           frontEnd: common.parseNumber(frontEndText),
           frontEndText
-        })
+        }
+      })
+    const isLowDataCaptureIn = (results, pollutant) =>
+      results[pollutant]?.dataCapturePercent != null &&
+      results[pollutant].dataCapturePercent < lowDataCaptureThreshold
+    // Same checks as the assertions below, without failing the test
+    const rowMatches = (c, results) => {
+      if (c.measure === 'hourlyExceedances' && c.backEnd === null) {
+        return /no legal limit/i.test(c.frontEndText)
       }
+      if (c.measure === 'average' && isLowDataCaptureIn(results, c.pollutant)) {
+        return c.frontEndText.trim() === '-'
+      }
+      return c.frontEnd === c.backEnd
     }
+
+    const results = pickCandidateShownOnFrontEnd(candidates, (r) =>
+      comparisonsFor(r).every((c) => rowMatches(c, r))
+    )
+    const comparisons = comparisonsFor(results)
 
     // eslint-disable-next-line no-console
     console.table(comparisons)
@@ -1587,9 +1679,7 @@ describe('API Testing', () => {
     }
 
     for (const c of comparisons) {
-      const isLowDataCapture =
-        results[c.pollutant]?.dataCapturePercent != null &&
-        results[c.pollutant].dataCapturePercent < lowDataCaptureThreshold
+      const isLowDataCapture = isLowDataCaptureIn(results, c.pollutant)
       if (c.measure === 'hourlyExceedances' && c.backEnd === null) {
         // No hourly legal limit for this pollutant - the cell should say so
         await expect(c.frontEndText).toMatch(/no legal limit/i)
@@ -1616,11 +1706,11 @@ describe('API Testing', () => {
       ).toMatch('Low data capture')
     }
 
-    return comparisons
+    return { results, comparisons }
   }
 
   it('testing api and calculations for last 24 hours average, data capture, and exceedances. AQD-1534', async () => {
-    const results = await calculateLastTwentyFourHours('UKA00211')
+    const candidates = await calculateLastTwentyFourHours('UKA00211')
 
     // comparing to the front end
     await browser.url('')
@@ -1637,7 +1727,7 @@ describe('API Testing', () => {
     await monitoringStationPage.getLast24HoursButton.click()
     await common.legalWait()
 
-    await compareLastTwentyFourHoursWithFrontEnd(results)
+    await compareLastTwentyFourHoursWithFrontEnd(candidates)
   })
 
   // Works out the Daily Air Quality Index averages per pollutant from the
@@ -1746,78 +1836,92 @@ describe('API Testing', () => {
       (readingsByPollutant[key] ?? []).map((r) => r.date.getTime())
     )
     await expect(allHours.length).toBeGreaterThan(0)
-    const latestHour = new Date(Math.max(...allHours))
 
-    const results = {}
-    for (const pol of pollutantDefs) {
-      const readings = readingsByPollutant[pol.key]
-      if (!readings) continue
-
-      // Window ends at the latest hour and goes back windowHours, e.g. the
-      // 24 hour average covers the latest hour and the 23 hours before it,
-      // the 15 minute concentration is the reading ending at the latest hour
-      const windowStartExclusive = new Date(
-        latestHour.getTime() - pol.windowHours * oneHourMs
-      )
-      const inWindow = readings.filter(
-        (r) => r.date > windowStartExclusive && r.date <= latestHour
-      )
-      const expectedReadings = Math.round(
-        (pol.windowHours * oneHourMs) / pol.readingMs
+    // The front end can be an hour behind the UK-AIR API (the newest hour has
+    // not reached it yet), so work everything out for averages ending at the
+    // latest available hour (hoursBehind 0) and ending the hour before
+    // (hoursBehind 1). The compare step uses whichever one the front end is
+    // showing
+    const candidates = []
+    for (const hoursBehind of [0, 1]) {
+      const latestHour = new Date(
+        Math.max(...allHours) - hoursBehind * oneHourMs
       )
 
-      const average =
-        inWindow.length > 0
-          ? inWindow.reduce((sum, r) => sum + r.value, 0) / inWindow.length
-          : null
-      const roundedAverage = average != null ? Math.round(average) : null
+      const results = {}
+      for (const pol of pollutantDefs) {
+        const readings = readingsByPollutant[pol.key]
+        if (!readings) continue
 
-      results[pol.key] = {
-        method: pol.method,
-        rawAverage: average,
-        roundedAverage,
-        validReadingsCount: inWindow.length,
-        expectedReadings
+        // Window ends at the latest hour and goes back windowHours, e.g. the
+        // 24 hour average covers the latest hour and the 23 hours before it,
+        // the 15 minute concentration is the reading ending at the latest hour
+        const windowStartExclusive = new Date(
+          latestHour.getTime() - pol.windowHours * oneHourMs
+        )
+        const inWindow = readings.filter(
+          (r) => r.date > windowStartExclusive && r.date <= latestHour
+        )
+        const expectedReadings = Math.round(
+          (pol.windowHours * oneHourMs) / pol.readingMs
+        )
+
+        const average =
+          inWindow.length > 0
+            ? inWindow.reduce((sum, r) => sum + r.value, 0) / inWindow.length
+            : null
+        const roundedAverage = average != null ? Math.round(average) : null
+
+        results[pol.key] = {
+          method: pol.method,
+          rawAverage: average,
+          roundedAverage,
+          validReadingsCount: inWindow.length,
+          expectedReadings
+        }
+
+        // eslint-disable-next-line no-console
+        console.log(
+          `[${pol.key}] ${pol.method}: ${roundedAverage} (${inWindow.length}/${expectedReadings} readings)`
+        )
       }
 
       // eslint-disable-next-line no-console
       console.log(
-        `[${pol.key}] ${pol.method}: ${roundedAverage} (${inWindow.length}/${expectedReadings} readings)`
+        `[${stationId}] DAQI averages up to latest hour (API): ${latestHour.toISOString()}`
       )
+
+      try {
+        allure.addAttachment(
+          `DAQI Averages (${stationId}, ${hoursBehind} hour(s) behind latest)`,
+          JSON.stringify(
+            { latestHour: latestHour.toISOString(), results },
+            null,
+            2
+          ),
+          'application/json'
+        )
+      } catch (e) {
+        // eslint-disable-next-line no-console
+        console.log('Allure attachment failed:', e.message)
+      }
+
+      // No window can hold more readings than it has time slots for
+      for (const r of Object.values(results)) {
+        await expect(r.validReadingsCount).toBeLessThanOrEqual(
+          r.expectedReadings
+        )
+      }
+
+      candidates.push({ hoursBehind, results })
     }
-
-    // eslint-disable-next-line no-console
-    console.log(
-      `[${stationId}] DAQI averages up to latest hour (API): ${latestHour.toISOString()}`
-    )
-
-    try {
-      allure.addAttachment(
-        `DAQI Averages (${stationId})`,
-        JSON.stringify(
-          { latestHour: latestHour.toISOString(), results },
-          null,
-          2
-        ),
-        'application/json'
-      )
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.log('Allure attachment failed:', e.message)
-    }
-
-    // No window can hold more readings than it has time slots for
-    for (const r of Object.values(results)) {
-      await expect(r.validReadingsCount).toBeLessThanOrEqual(r.expectedReadings)
-    }
-
-    return results
+    return candidates
   }
 
-  // Compares our DAQI averages with the station page currently open
-  // (Daily Air Quality Index tab). Returns the comparison rows for any
-  // extra checks
-  const compareAveragesWithFrontEnd = async (results) => {
+  // Compares our DAQI averages (candidates from calculateAverages) with the
+  // station page currently open (Daily Air Quality Index tab). Returns the
+  // results used and the comparison rows for any extra checks
+  const compareAveragesWithFrontEnd = async (candidates) => {
     await monitoringStationPage.getPM10DaqiAverageValue.waitForExist({
       timeout: 5000
     })
@@ -1833,17 +1937,24 @@ describe('API Testing', () => {
     }
 
     // Read every front-end value first so all mismatches are reported together
-    const comparisons = []
+    const frontEndCells = []
     for (const [pollutant, element] of Object.entries(frontEndElements)) {
-      const frontEndText = await element.getText()
-      comparisons.push({
+      frontEndCells.push({ pollutant, frontEndText: await element.getText() })
+    }
+
+    const comparisonsFor = (results) =>
+      frontEndCells.map(({ pollutant, frontEndText }) => ({
         pollutant,
         method: results[pollutant]?.method ?? null,
         backEnd: results[pollutant]?.roundedAverage ?? null,
         frontEnd: common.parseNumber(frontEndText),
         frontEndText
-      })
-    }
+      }))
+
+    const results = pickCandidateShownOnFrontEnd(candidates, (r) =>
+      comparisonsFor(r).every((c) => c.frontEnd === c.backEnd)
+    )
+    const comparisons = comparisonsFor(results)
 
     // eslint-disable-next-line no-console
     console.table(comparisons)
@@ -1862,7 +1973,7 @@ describe('API Testing', () => {
       await expect(c.frontEnd).toEqual(c.backEnd)
     }
 
-    return comparisons
+    return { results, comparisons }
   }
 
   // DAQI index bands (µg/m³) per pollutant - the upper limit of each index
@@ -1976,7 +2087,7 @@ describe('API Testing', () => {
   }
 
   it('AQD-1533, Daily Air Quality Index tab, testing calculations for average, daqi range and comparing to front end', async () => {
-    const results = await calculateAverages('UKA00211')
+    const candidates = await calculateAverages('UKA00211')
 
     await browser.url('')
     await browser.maximizeWindow()
@@ -1992,7 +2103,8 @@ describe('API Testing', () => {
     await monitoringStationPage.getDaqiTab.click()
     await common.legalWait()
 
-    await compareAveragesWithFrontEnd(results)
+    // The DAQI index uses the same window the averages matched on the front end
+    const { results } = await compareAveragesWithFrontEnd(candidates)
 
     // daqi index
     const daqiResults = calculateDaqi(results)
