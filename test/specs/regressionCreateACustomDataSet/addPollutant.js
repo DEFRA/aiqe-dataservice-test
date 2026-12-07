@@ -439,6 +439,7 @@ Ozone (O3)`
 
     await addPollutantPage.getAddPollutantOption.click()
     await common.continueButton.click()
+    await common.legalWait()
     const addOnePollutantErrorMessage = await common
       .errorSummaryItemByText('Enter a pollutant')
       .getText()
