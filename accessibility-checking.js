@@ -2,6 +2,8 @@
 import {
   init,
   analyse,
+  collectAxeAccessibilityIssues,
+  wcagResult,
   getHtmlReportByCategory,
   getHtmlReportByGuideLine,
   getHtmlPerformanceMetrics
@@ -87,17 +89,41 @@ async function syncCookiesToLighthouseChrome() {
   })
 }
 
+// Set LIGHTHOUSE_ENABLED=false to run axe only
+const lighthouseEnabled = process.env.LIGHTHOUSE_ENABLED !== 'false'
+
 export async function initialiseAccessibilityChecking() {
   if (!fs.existsSync(reportDirectory)) {
     fs.mkdirSync(reportDirectory)
   }
-  await startLighthouseChrome()
+  // Fail a stuck navigation after 60s rather than hanging until the
+  // 300s default (which matches the mocha test timeout)
+  await browser.setTimeout({ pageLoad: 60000 })
+  if (lighthouseEnabled) {
+    await startLighthouseChrome()
+  }
   await init(browser)
 }
 
 export async function analyseAccessibility(suffix) {
+  if (!lighthouseEnabled) {
+    // Same de-duplication as analyse(), minus the Lighthouse step
+    const visitedUrl = await browser.getUrl()
+    const key = suffix?.trim() ? `${visitedUrl}[${suffix.trim()}]` : visitedUrl
+    if (!wcagResult.visitedPageUrls.has(key)) {
+      wcagResult.visitedPageUrls.set(key, await browser.getTitle())
+      await collectAxeAccessibilityIssues(browser, key)
+    }
+    return
+  }
+
   await syncCookiesToLighthouseChrome()
+  const started = Date.now()
   await analyse(browser, suffix)
+  // eslint-disable-next-line no-console
+  console.log(
+    `[accessibility] analysed ${await browser.getUrl()} in ${Date.now() - started}ms`
+  )
 }
 
 export async function stopAccessibilityChecking() {
