@@ -1,25 +1,39 @@
 import fs from 'node:fs'
-import { EnvHttpProxyAgent, setGlobalDispatcher } from 'undici'
+import { Agent, Dispatcher, ProxyAgent, setGlobalDispatcher } from 'undici'
 import { bootstrap } from 'global-agent'
 const debug = process.env.DEBUG
 const oneHour = 60 * 60 * 1000
 
-// Loopback must bypass the proxy so Lighthouse can reach the local
-// headless Chromium on 127.0.0.1:9222
-const noProxy = ['localhost', '127.0.0.1', process.env.NO_PROXY]
-  .filter(Boolean)
-  .join(',')
-
 // for browserstack
-const dispatcher = new EnvHttpProxyAgent({
-  httpProxy: process.env.HTTP_PROXY,
-  httpsProxy: process.env.HTTP_PROXY,
-  noProxy
+const proxyAgent = new ProxyAgent({
+  uri: process.env.HTTP_PROXY
 })
-setGlobalDispatcher(dispatcher)
+
+// Everything goes through the proxy as before, except loopback, so Lighthouse
+// can reach the local headless Chromium on 127.0.0.1:9222
+const loopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]'])
+const directAgent = new Agent()
+
+class LoopbackBypassDispatcher extends Dispatcher {
+  dispatch(opts, handler) {
+    const { hostname } = new URL(opts.origin)
+    const agent = loopbackHosts.has(hostname) ? directAgent : proxyAgent
+    return agent.dispatch(opts, handler)
+  }
+
+  close() {
+    return Promise.all([proxyAgent.close(), directAgent.close()])
+  }
+
+  destroy(err) {
+    return Promise.all([proxyAgent.destroy(err), directAgent.destroy(err)])
+  }
+}
+
+setGlobalDispatcher(new LoopbackBypassDispatcher())
 bootstrap()
 global.GLOBAL_AGENT.HTTP_PROXY = process.env.HTTP_PROXY
-global.GLOBAL_AGENT.NO_PROXY = noProxy
+global.GLOBAL_AGENT.NO_PROXY = 'localhost,127.0.0.1'
 
 export const config = {
   //
