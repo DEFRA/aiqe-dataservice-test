@@ -80,7 +80,8 @@ export const config = {
         './test/specs/regressionSearchByLocation/*.js',
         './test/specs/downloadTest/*.js',
         './test/specs/maps/mapsValidation.js',
-        './test/specs/graphs/graphsValidation.js'
+        './test/specs/graphs/graphsValidation.js',
+        './test/specs/accessibilityTests/accessibilityValidation.js'
       ],
       exclude: [
         './test/specs/regressionCreateACustomDataSet/errorScenarios.js',
