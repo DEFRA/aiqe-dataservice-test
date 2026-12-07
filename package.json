@@ -45,6 +45,7 @@
     "@wdio/mocha-framework": "9.9.0",
     "@wdio/spec-reporter": "9.9.0",
     "allure-commandline": "2.32.0",
+    "chrome-launcher": "1.2.3",
     "convict": "6.2.4",
     "global-agent": "3.0.0",
     "https-proxy-agent": "7.0.4",
@@ -53,8 +54,8 @@
     "pino": "8.20.0",
     "pino-pretty": "11.0.0",
     "undici": "7.3.0",
-    "xml2js": "0.6.2",
-    "wcag-js-v2": "file:lib/wcag-js-v2-1.0.3/package"
+    "wcag-js-v2": "file:lib/wcag-js-v2-1.0.3/package",
+    "xml2js": "0.6.2"
   },
   "devDependencies": {
     "chromedriver": "157.0.2",

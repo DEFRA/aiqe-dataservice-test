@@ -1,3 +1,4 @@
+/* global WebSocket */
 import {
   init,
   analyse,
@@ -5,20 +6,105 @@ import {
   getHtmlReportByGuideLine,
   getHtmlPerformanceMetrics
 } from 'wcag-js-v2'
+import { launch } from 'chrome-launcher'
 import fs from 'fs'
 import path from 'path'
 
 const reportDirectory = path.join('./reports')
 
+// Lighthouse connects to Chrome on 127.0.0.1:9222. Locally that is the WDIO
+// Chrome (--remote-debugging-port=9222). In CDP the browser is on BrowserStack,
+// so we launch a local headless Chromium on that port for Lighthouse instead.
+const lighthousePort = 9222
+let lighthouseChrome
+
+async function isDebugPortOpen() {
+  try {
+    const res = await fetch(`http://127.0.0.1:${lighthousePort}/json/version`)
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+async function startLighthouseChrome() {
+  if (await isDebugPortOpen()) return
+
+  const chromeFlags = [
+    '--headless=new',
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    '--disable-gpu'
+  ]
+  if (process.env.HTTP_PROXY) {
+    chromeFlags.push(
+      `--proxy-server=${process.env.HTTP_PROXY}`,
+      '--proxy-bypass-list=<-loopback>'
+    )
+  }
+
+  lighthouseChrome = await launch({ port: lighthousePort, chromeFlags })
+}
+
+// The local Chromium has no session state, so copy the BrowserStack session
+// cookies across before each Lighthouse run (journey pages depend on them).
+async function syncCookiesToLighthouseChrome() {
+  if (!lighthouseChrome) return
+
+  const pageUrl = new URL(await browser.getUrl())
+  const cookies = (await browser.getCookies()).map((c) => ({
+    name: c.name,
+    value: c.value,
+    url: pageUrl.origin,
+    path: c.path || '/',
+    secure: c.secure,
+    httpOnly: c.httpOnly,
+    ...(c.sameSite && { sameSite: c.sameSite }),
+    ...(c.expiry && { expires: c.expiry })
+  }))
+  if (cookies.length === 0) return
+
+  const res = await fetch(`http://127.0.0.1:${lighthousePort}/json/version`)
+  const { webSocketDebuggerUrl } = await res.json()
+
+  await new Promise((resolve, reject) => {
+    const ws = new WebSocket(webSocketDebuggerUrl)
+    ws.onopen = () =>
+      ws.send(
+        JSON.stringify({
+          id: 1,
+          method: 'Storage.setCookies',
+          params: { cookies }
+        })
+      )
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data)
+      if (msg.id !== 1) return
+      ws.close()
+      msg.error ? reject(new Error(msg.error.message)) : resolve()
+    }
+    ws.onerror = (err) => reject(err.error || err)
+  })
+}
+
 export async function initialiseAccessibilityChecking() {
   if (!fs.existsSync(reportDirectory)) {
     fs.mkdirSync(reportDirectory)
   }
+  await startLighthouseChrome()
   await init(browser)
 }
 
 export async function analyseAccessibility(suffix) {
+  await syncCookiesToLighthouseChrome()
   await analyse(browser, suffix)
+}
+
+export async function stopAccessibilityChecking() {
+  if (lighthouseChrome) {
+    await lighthouseChrome.kill()
+    lighthouseChrome = undefined
+  }
 }
 
 export async function generateAccessibilityReports(filePrefix) {
