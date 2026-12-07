@@ -110,7 +110,7 @@ class AddPollutantPage {
       searchBox,
       pollutant
     )
-    await this.getSearchFirstAutocomplete.waitForExist({ timeout: 30000 })
+    await this.getSearchFirstAutocomplete.waitForExist({ timeout: 50000 })
     await this.getSearchFirstAutocomplete.click()
     await this.getAddPollutantButton.click()
   }

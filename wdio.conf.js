@@ -82,7 +82,10 @@ export const config = {
       'bstack:options': {
         os: 'Windows',
         osVersion: '11',
-        local: true
+        local: true,
+        // Max allowed. Lighthouse audits run outside this session, so it sits
+        // idle for each page audit; the 90s default ends the session early
+        idleTimeout: 300
       },
       specs: [
         './test/specs/regressionCreateACustomDataSet/*.js',
