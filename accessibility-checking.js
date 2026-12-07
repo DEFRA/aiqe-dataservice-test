@@ -1,7 +1,7 @@
 /* global WebSocket */
 import {
   init,
-  analyse,
+  collectLightHouseMetrics,
   collectAxeAccessibilityIssues,
   wcagResult,
   getHtmlReportByCategory,
@@ -105,25 +105,46 @@ export async function initialiseAccessibilityChecking() {
   await init(browser)
 }
 
-export async function analyseAccessibility(suffix) {
-  if (!lighthouseEnabled) {
-    // Same de-duplication as analyse(), minus the Lighthouse step
-    const visitedUrl = await browser.getUrl()
-    const key = suffix?.trim() ? `${visitedUrl}[${suffix.trim()}]` : visitedUrl
-    if (!wcagResult.visitedPageUrls.has(key)) {
-      wcagResult.visitedPageUrls.set(key, await browser.getTitle())
-      await collectAxeAccessibilityIssues(browser, key)
-    }
-    return
-  }
-
-  await syncCookiesToLighthouseChrome()
+// Runs one analysis step with a log line either side and its own timeout, so
+// a hang fails with the step name instead of the generic mocha timeout
+async function step(name, timeoutMs, fn) {
   const started = Date.now()
-  await analyse(browser, suffix)
   // eslint-disable-next-line no-console
-  console.log(
-    `[accessibility] analysed ${await browser.getUrl()} in ${Date.now() - started}ms`
-  )
+  console.log(`[accessibility] ${name}: start`)
+  let timer
+  try {
+    await Promise.race([
+      fn(),
+      new Promise((_resolve, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(`${name} timed out after ${timeoutMs}ms`)),
+          timeoutMs
+        )
+      })
+    ])
+  } finally {
+    clearTimeout(timer)
+    // eslint-disable-next-line no-console
+    console.log(`[accessibility] ${name}: end (${Date.now() - started}ms)`)
+  }
+}
+
+// Same de-duplication and steps as analyse() in wcag-js-v2, split out so
+// each step is logged and timed individually
+export async function analyseAccessibility(suffix) {
+  const visitedUrl = await browser.getUrl()
+  const key = suffix?.trim() ? `${visitedUrl}[${suffix.trim()}]` : visitedUrl
+  if (wcagResult.visitedPageUrls.has(key)) return
+  wcagResult.visitedPageUrls.set(key, await browser.getTitle())
+  await browser.setTimeout({ script: 120000 })
+
+  if (lighthouseEnabled) {
+    await step('cookie sync', 15000, syncCookiesToLighthouseChrome)
+    await step('lighthouse', 180000, () =>
+      collectLightHouseMetrics(visitedUrl, key)
+    )
+  }
+  await step('axe', 90000, () => collectAxeAccessibilityIssues(browser, key))
 }
 
 export async function stopAccessibilityChecking() {
