@@ -4,7 +4,8 @@ import {
   initialiseAccessibilityChecking,
   analyseAccessibility,
   generateAccessibilityReports,
-  generateAccessibilityReportIndex
+  generateAccessibilityReportIndex,
+  stopAccessibilityChecking
 } from '../../../accessibility-checking.js'
 import startNowPage from '../../page-objects/startnowpage.js'
 import cookieBanner from '../../page-objects/cookiesBanner.js'
@@ -329,5 +330,6 @@ describe('Accessibility Testing', () => {
   after(async () => {
     await generateAccessibilityReports('accessibility-tests')
     generateAccessibilityReportIndex()
+    await stopAccessibilityChecking()
   })
 })

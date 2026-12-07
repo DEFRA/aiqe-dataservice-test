@@ -8,7 +8,11 @@ RUN apt-get update -qq \
     && apt-get install -qqy \
     curl \
     zip \
-    openjdk-17-jre-headless
+    openjdk-17-jre-headless \
+    chromium
+
+# Local headless Chromium for Lighthouse (BrowserStack Chrome is not reachable over CDP)
+ENV CHROME_PATH=/usr/bin/chromium
 
 RUN curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip" \
     && unzip awscliv2.zip \
