@@ -89,15 +89,15 @@ export const config = {
         './test/specs/regressionSearchByLocation/*.js',
         './test/specs/downloadTest/*.js',
         './test/specs/maps/mapsValidation.js',
-        './test/specs/graphs/graphsValidation.js',
-        './test/specs/accessibilityTests/accessibilityValidation.js'
+        './test/specs/graphs/graphsValidation.js'
       ],
       exclude: [
         './test/specs/regressionCreateACustomDataSet/errorScenarios.js',
         './test/specs/apiTests/apiValidation.js',
         './test/specs/citizen/UKAirApiDataComparison.js',
         './test/specs/disableJavascriptTests/noJavascriptValidation.js',
-        './test/specs/maps/mapsMobileValidation.js'
+        './test/specs/maps/mapsMobileValidation.js',
+        './test/specs/accessibilityTests/accessibilityValidation.js'
       ]
     },
     // Tablet: iPad Air 5 (iOS Safari)
