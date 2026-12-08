@@ -25,6 +25,7 @@
     "test:github": "npm run clean && wdio run wdio.github.conf.js",
     "test:github:browserstack": "npm run clean && wdio run wdio.github.browserstack.conf.js",
     "test:grid:accessibility": "npm run clean && wdio run wdio.accessibility.conf.js",
+    "test:grid:accessibility:axe": "LIGHTHOUSE_ENABLED=false npm run test:grid:accessibility",
     "format": "prettier --write \"test/**/*.js\" \"**/*.{js,md,json,config.js}\"",
     "format:check": "prettier --check \"test/**/*.js\" \"**/*.{js,md,json,config.js}\"",
     "git:pre-commit-hook": "npm run format:check && npm run lint",

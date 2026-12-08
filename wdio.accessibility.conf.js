@@ -20,6 +20,19 @@ export const config = {
   // 'info' logs the full axe-core source on every page, which buries the
   // [accessibility] step lines and test results
   logLevel: 'warn',
+  // Diagnostic: shows whether each test body returns before the timeout.
+  // afterTest only runs once the test function has finished.
+  beforeTest(test) {
+    // eslint-disable-next-line no-console
+    console.log(`[accessibility] beforeTest: ${test.title}`)
+  },
+  async afterTest(test, context, result) {
+    // eslint-disable-next-line no-console
+    console.log(
+      `[accessibility] afterTest: ${test.title} passed=${result.passed} (${result.duration}ms)`
+    )
+    await baseConfig.afterTest(test, context, result)
+  },
   capabilities: [
     {
       ...desktopChrome,
