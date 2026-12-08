@@ -4,6 +4,12 @@ import { bootstrap } from 'global-agent'
 const debug = process.env.DEBUG
 const oneHour = 60 * 60 * 1000
 
+// Lighthouse's logger calls performance.clearMarks() after every audit, which
+// deletes the marks the BrowserStack service's PerformanceTester relies on. Its
+// next hook then throws inside a promise that never settles, hanging each test
+// until the mocha timeout. This only disables BrowserStack's internal SDK timing.
+process.env.BROWSERSTACK_SDK_INSTRUMENTATION = 'false'
+
 // for browserstack
 const proxyAgent = new ProxyAgent({
   uri: process.env.HTTP_PROXY
