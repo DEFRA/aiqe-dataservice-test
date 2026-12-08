@@ -8,7 +8,11 @@ import hubPage from '../../page-objects/hubPage.js'
 import customselectionPage from '../../page-objects/customSelectionsPage.js'
 import addPollutantPage from '../../page-objects/addPollutantPage.js'
 
-describe('view data sources validation', () => {
+describe('view data sources validation', function () {
+  // Must be set at suite level: WebdriverIO reads the test timeout before the
+  // test body runs, so this.timeout() inside an it() does not extend it and
+  // the long pollutant loops still fail at the 300000ms mocha default
+  this.timeout(900000)
   it('Display applicable Data Sources for AURN Network pollutants and other networks on create a custom dataset page - AQD-833,AQD-1194', async () => {
     await browser.url('')
     await browser.maximizeWindow()
@@ -364,15 +368,17 @@ PAH Deposition`
       await addPollutantPage.getAddPollutantOption.click()
       await addPollutantPage.addPollutant(pollutant)
       await common.continueButton.click()
-      await common.legalWait()
-      const dataSource = await customselectionPage.getDataSourcesValue.getText()
       const expectedDataSource = `Other data from Defra
 PAH Andersen
 PAH Deposition
 PAH Digitel (solid phase)
 PAH Digitel (solid+vapour)`
 
-      await expect(dataSource).toMatch(expectedDataSource)
+      // Waits for the data sources to show, rather than a fixed 5s pause for
+      // every pollutant - 30 fixed pauses add 2.5 minutes
+      await expect(customselectionPage.getDataSourcesValue).toHaveText(
+        expect.stringContaining(expectedDataSource)
+      )
     }
   })
 
