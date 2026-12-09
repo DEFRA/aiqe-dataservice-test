@@ -317,7 +317,9 @@ describe('tablet happy Path', () => {
     await startNowPage.startNowBtnClick()
     await common.legalWait()
     await hubPage.getFindMonitoringStationsByLocation.click()
-    await common.waitForElementVisible(searchPage.getSearchPageHeaderText)
+    await searchPage.getSearchPageHeaderText.waitForDisplayed({
+      timeout: 50000
+    })
     const searchPageHeading = [await searchPage.getSearchPageHeaderText]
 
     const searchPageHeadingProperties = [
