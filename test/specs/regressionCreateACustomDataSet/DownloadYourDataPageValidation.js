@@ -3287,10 +3287,51 @@ Download hourly data
       }
     )
 
-    const finalFiles = fs
-      .readdirSync(DOWNLOAD_DIR)
-      .filter((f) => !f.endsWith('.crdownload'))
+    // On BrowserStack the file lives on the remote VM, so there is nothing
+    // local to stabilise or validate.
     if (browserStackRun) return
+
+    // Wait for the downloaded file's size to stop changing, so we don't try
+    // to extract a zip that Chrome hasn't finished writing to disk yet.
+    // Chrome may write to a temporary <guid>.tmp file and rename it once
+    // complete, so prefer a non-.tmp file and only accept a .tmp file once it
+    // has been stable for longer.
+    const listDownloads = () => {
+      const files = fs
+        .readdirSync(DOWNLOAD_DIR)
+        .filter(
+          (f) =>
+            !f.endsWith('.crdownload') &&
+            fs.statSync(path.join(DOWNLOAD_DIR, f)).isFile()
+        )
+      const nonTmpFiles = files.filter((f) => !f.endsWith('.tmp'))
+      return nonTmpFiles.length > 0 ? nonTmpFiles : files
+    }
+    await browser.waitUntil(
+      async () => {
+        try {
+          const files = listDownloads()
+          if (files.length === 0) return false
+          const fullPath = path.join(DOWNLOAD_DIR, files[0])
+          const sizeNow = fs.statSync(fullPath).size
+          if (sizeNow === 0) return false
+          const stableWaitMs = files[0].endsWith('.tmp') ? 3000 : 300
+          await new Promise((resolve) => setTimeout(resolve, stableWaitMs))
+          const sizeAfter = fs.statSync(fullPath).size
+          return sizeNow === sizeAfter
+        } catch {
+          return false
+        }
+      },
+      {
+        timeout: 30000,
+        interval: 300,
+        timeoutMsg:
+          'Downloaded automatic hydrocarbon file size never stabilised'
+      }
+    )
+
+    const finalFiles = listDownloads()
     expect(finalFiles.length).toBe(1)
 
     // Verify downloaded file is non-empty
@@ -3327,22 +3368,13 @@ Download hourly data
       return cells.map((c) => c.trim())
     }
 
-    const isZipFile = (fullPath) => {
-      try {
-        const fd = fs.openSync(fullPath, 'r')
-        const buffer = Buffer.alloc(4)
-        fs.readSync(fd, buffer, 0, 4, 0)
-        fs.closeSync(fd)
-        return buffer[0] === 0x50 && buffer[1] === 0x4b
-      } catch {
-        return false
-      }
-    }
-
     const csvPaths = []
     for (const fileName of finalFiles) {
       const fullPath = path.join(DOWNLOAD_DIR, fileName)
-      if (fileName.toLowerCase().endsWith('.zip') || isZipFile(fullPath)) {
+      if (
+        fileName.toLowerCase().endsWith('.zip') ||
+        isZipFileBySignature(fullPath)
+      ) {
         const zipPath = fullPath.toLowerCase().endsWith('.zip')
           ? fullPath
           : `${fullPath}.zip`
@@ -3352,9 +3384,22 @@ Download hourly data
           `${path.parse(zipPath).name}-extracted`
         )
         fs.mkdirSync(extractDir, { recursive: true })
-        execSync(
-          `powershell -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${extractDir}' -Force"`
-        )
+
+        let lastError
+        let extracted = false
+        for (let attempt = 0; attempt < 3 && !extracted; attempt += 1) {
+          try {
+            execSync(
+              `powershell -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${extractDir}' -Force"`
+            )
+            extracted = true
+          } catch (err) {
+            lastError = err
+            fs.mkdirSync(extractDir, { recursive: true })
+          }
+        }
+        if (!extracted) throw lastError
+
         const extractedCsvFiles = fs
           .readdirSync(extractDir)
           .filter((name) => name.toLowerCase().endsWith('.csv'))

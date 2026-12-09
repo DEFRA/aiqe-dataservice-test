@@ -125,11 +125,11 @@ export const config = {
     },
     // Tablet: iPad Air 5 (iOS Safari)
     {
-      browserName: 'chromium',
+      browserName: 'safari',
       'bstack:options': {
         deviceName: 'iPad Air 5',
         osVersion: '26',
-        realMobile: false,
+        realMobile: true,
         local: true
       },
       specs: ['./test/specs/tabletTests/tabletHappyPath.js']
@@ -140,7 +140,7 @@ export const config = {
       'bstack:options': {
         deviceName: 'iPhone 15',
         osVersion: '26',
-        realMobile: false,
+        realMobile: true,
         local: true
       },
       specs: ['./test/specs/mobileTests/mobileHappyPath.js']

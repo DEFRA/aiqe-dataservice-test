@@ -77,6 +77,7 @@ describe('monitoring station list page tests', () => {
     await locationMonitoringStationListPage
       .getMonitoringStationLink('Birmingham A4540 Roadside')
       .click()
+    await common.legalWait()
     const getCurrentURLOfA450Roadside = await browser.getUrl()
     const expectedURLOfA450Roadside = '/stationdetails'
     await expect(getCurrentURLOfA450Roadside).toMatch(expectedURLOfA450Roadside)
