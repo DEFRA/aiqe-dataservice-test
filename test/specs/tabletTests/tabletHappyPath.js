@@ -13,14 +13,13 @@ import createLogger from '../../helpers/logger.js'
 import disambigurationPage from '../../page-objects/disambigurationPage.js'
 import locationMonitoringStationListPage from '../../page-objects/locationMonitoringStationListPage.js'
 import monitoringStationPage from '../../page-objects/monitoringStationPage.js'
-import hubPage from '../page-objects/hubPage.js'
+import hubPage from '../../page-objects/hubPage.js'
 
 const logger = createLogger()
 describe('tablet happy Path', () => {
   it('tablet tests', async () => {
     logger.info('---happyPath StartScenario--------')
     await browser.url('')
-    await browser.maximizeWindow()
     // startnow-block
     const isHeaderOverallDisplayed = await header.getHeaderOverall.isDisplayed()
     const isFooterOverallDisplayed = await footer.getFooterOverall.isDisplayed()
