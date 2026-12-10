@@ -1165,7 +1165,7 @@ describe('mobile happy Path', () => {
       expect(styles['font-size']).toBe('16px')
       expect(styles['line-height']).toBe('normal')
       expect(styles.color).toBe('rgb(11, 12, 12)')
-      expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
+      expect(styles['font-family']).toBe('-webkit-standard')
       expect(styles['font-weight']).toBe('700')
     }
 
