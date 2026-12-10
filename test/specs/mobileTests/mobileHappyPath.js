@@ -488,13 +488,9 @@ describe('mobile happy Path', () => {
     await searchPage.setsearch('birmingham')
     await searchPage.milesOptionClick('5 miles')
     await searchPage.continueBtnClick()
-    await browser.waitUntil(
-      async () => {
-        await new Promise((resolve) => setTimeout(resolve, 3000))
-        return true
-      },
-      { timeout: 3000 }
-    )
+    await disambigurationPage.getDisambigurationPageHeading.waitForDisplayed({
+      timeout: 50000
+    })
 
     // results block
 
@@ -614,12 +610,10 @@ describe('mobile happy Path', () => {
       await footer.getFooterOverall.isDisplayed()
     await expect(isFooterOverallDisplayedDP).toBe(true)
     await disambigurationPage.locationLinkClick('Birmingham')
-    await browser.waitUntil(
-      async () => {
-        await new Promise((resolve) => setTimeout(resolve, 3000))
-        return true
-      },
-      { timeout: 3000 }
+    await locationMonitoringStationListPage.getMonitoringStationListPageHeading.waitForDisplayed(
+      {
+        timeout: 50000
+      }
     )
 
     // monitor station list
@@ -805,13 +799,9 @@ describe('mobile happy Path', () => {
     await locationMonitoringStationListPage
       .getMonitoringStationLink('Birmingham A4540 Roadside')
       .click()
-    await browser.waitUntil(
-      async () => {
-        await new Promise((resolve) => setTimeout(resolve, 3000))
-        return true
-      },
-      { timeout: 3000 }
-    )
+    await monitoringStationPage.getMonitoringPageHeading.waitForDisplayed({
+      timeout: 50000
+    })
 
     // monitoring station page
     const isHeaderOverallDisplayedMSP =
