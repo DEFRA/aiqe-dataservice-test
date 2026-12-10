@@ -1056,7 +1056,7 @@ describe('mobile happy Path', () => {
 
     for (const element of getToggleTip) {
       const styles = await common.getStyles(element, getToggleTipProperties)
-      expect(styles['background-color']).toBe('rgb(255, 255, 255)')
+      expect(styles['background-color']).toBe('rgba(0, 0, 0, 0)')
       expect(styles.border).toBe('0px none rgb(11, 12, 12)')
       expect(styles.color).toBe('rgb(11, 12, 12)')
       expect(styles.cursor).toBe('help')
