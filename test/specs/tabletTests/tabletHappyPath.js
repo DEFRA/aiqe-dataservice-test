@@ -1154,7 +1154,7 @@ describe('tablet happy Path', () => {
 
     for (const element of getVerifiedTag) {
       const styles = await common.getStyles(element, getVerifiedTagsProperties)
-      expect(styles['margin-bottom']).toBe('20px')
+      expect(styles['margin-bottom']).toBe('30px')
       expect(styles['font-size']).toBe('19px')
       expect(styles['line-height']).toBe('25px')
       expect(styles.color).toBe('rgb(11, 12, 12)')
