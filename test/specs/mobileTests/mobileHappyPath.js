@@ -1166,7 +1166,7 @@ describe('mobile happy Path', () => {
       expect(styles['line-height']).toBe('normal')
       expect(styles.color).toBe('rgb(11, 12, 12)')
       expect(styles['font-family']).toBe('-webkit-standard')
-      expect(styles['font-weight']).toBe('700')
+      expect(styles['font-weight']).toBe('400')
     }
 
     const DataCaptureStyles = [
