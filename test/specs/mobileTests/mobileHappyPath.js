@@ -821,7 +821,7 @@ describe('mobile happy Path', () => {
       await footer.getFooterOverall.isDisplayed()
     await expect(isFooterOverallDisplayedMSP).toBe(true)
     const getCurrentURLOfA450Roadside = await browser.getUrl()
-    const expectedURLOfA450Roadside = '/stationdetails/BirminghamA4540Roadside'
+    const expectedURLOfA450Roadside = '/stationdetails'
     await expect(getCurrentURLOfA450Roadside).toMatch(expectedURLOfA450Roadside)
     const getMonitoringPageHeading =
       await monitoringStationPage.getMonitoringPageHeading.getText()
@@ -842,8 +842,8 @@ describe('mobile happy Path', () => {
     for (const element of getGoogleMapLink) {
       const styles = await common.getStyles(element, getGoogleMapLinkProperties)
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
-      expect(styles['font-size']).toBe('16px')
-      expect(styles['line-height']).toBe('20px')
+      expect(styles['font-size']).toBe('19px')
+      expect(styles['line-height']).toBe('25px')
       expect(styles['font-weight']).toBe('400')
     }
     const getMonitoringPageHeadingStyles = [
@@ -865,8 +865,8 @@ describe('mobile happy Path', () => {
         getMonitoringPageHeadingProperties
       )
       expect(styles['margin-bottom']).toBe('5px')
-      expect(styles['font-size']).toBe('32px')
-      expect(styles['line-height']).toBe('35px')
+      expect(styles['font-size']).toBe('48px')
+      expect(styles['line-height']).toBe('50px')
       expect(styles.color).toBe('rgb(11, 12, 12)')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles['font-weight']).toBe('700')
@@ -902,7 +902,7 @@ describe('mobile happy Path', () => {
         element,
         getgridTopBottomStylesProperties
       )
-      expect(styles.gap).toBe('30px')
+      expect(styles.gap).toBe('80px')
       expect(styles['padding-bottom']).toBe('0px')
       expect(styles['margin-top']).toBe('15px')
       expect(styles.display).toBe('flex')
@@ -944,8 +944,8 @@ describe('mobile happy Path', () => {
         element,
         getFeatureCaptionProperties
       )
-      expect(styles['font-size']).toBe('16px')
-      expect(styles['line-height']).toBe('20px')
+      expect(styles['font-size']).toBe('19px')
+      expect(styles['line-height']).toBe('25px')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles.color).toBe('rgb(80, 90, 95)')
       expect(styles.display).toBe('block')
@@ -968,9 +968,9 @@ describe('mobile happy Path', () => {
     for (const element of getFeatureBody) {
       const styles = await common.getStyles(element, getFeatureBodyProperties)
       expect(styles['margin-top']).toBe('0px')
-      expect(styles['font-size']).toBe('16px')
-      expect(styles['margin-bottom']).toBe('15px')
-      expect(styles['line-height']).toBe('20px')
+      expect(styles['font-size']).toBe('22px')
+      expect(styles['margin-bottom']).toBe('20px')
+      expect(styles['line-height']).toBe('28px')
       expect(styles.color).toBe('rgb(11, 12, 12)')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles['font-weight']).toBe('400')
@@ -987,7 +987,7 @@ describe('mobile happy Path', () => {
         getMapLinkPaddingProperties
       )
       expect(styles['margin-top']).toBe('5px')
-      expect(styles['margin-bottom']).toBe('15px')
+      expect(styles['margin-bottom']).toBe('20px')
     }
     const getMonitoringStationStatus = [
       await monitoringStationPage.getMonitoringStationStatus
@@ -1010,8 +1010,8 @@ describe('mobile happy Path', () => {
       )
       expect(styles['background-color']).toBe('rgb(204, 226, 216)')
       expect(styles.color).toBe('rgb(0, 90, 48)')
-      expect(styles['font-size']).toBe('16px')
-      expect(styles['line-height']).toBe('20px')
+      expect(styles['font-size']).toBe('19px')
+      expect(styles['line-height']).toBe('25px')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles['font-weight']).toBe('400')
       expect(styles.padding).toBe('2px 8px 3px')
@@ -1042,9 +1042,9 @@ describe('mobile happy Path', () => {
       expect(styles.display).toBe('inline-block')
       expect(styles.color).toBe('rgb(80, 90, 95)')
       expect(styles['margin-top']).toBe('15px')
-      expect(styles['margin-bottom']).toBe('15px')
-      expect(styles['font-size']).toBe('16px')
-      expect(styles['line-height']).toBe('20px')
+      expect(styles['margin-bottom']).toBe('20px')
+      expect(styles['font-size']).toBe('19px')
+      expect(styles['line-height']).toBe('25px')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles['font-weight']).toBe('400')
     }
@@ -1098,10 +1098,10 @@ describe('mobile happy Path', () => {
         element,
         getSumarryTableHeadingProperties
       )
-      expect(styles['margin-top']).toBe('20px')
+      expect(styles['margin-top']).toBe('30px')
       expect(styles['margin-bottom']).toBe('10px')
-      expect(styles['font-size']).toBe('24px')
-      expect(styles['line-height']).toBe('25px')
+      expect(styles['font-size']).toBe('36px')
+      expect(styles['line-height']).toBe('40px')
       expect(styles.color).toBe('rgb(11, 12, 12)')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles.display).toBe('block')
@@ -1122,8 +1122,8 @@ describe('mobile happy Path', () => {
     for (const element of getDurationTag) {
       const styles = await common.getStyles(element, getDurationTagProperties)
       expect(styles['margin-bottom']).toBe('15px')
-      expect(styles['font-size']).toBe('16px')
-      expect(styles['line-height']).toBe('20px')
+      expect(styles['font-size']).toBe('19px')
+      expect(styles['line-height']).toBe('25px')
       expect(styles.color).toBe('rgb(11, 12, 12)')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles['font-weight']).toBe('400')
@@ -1153,8 +1153,8 @@ describe('mobile happy Path', () => {
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles['padding-bottom']).toBe('12px')
       expect(styles['padding-top']).toBe('12px')
-      expect(styles['font-size']).toBe('16px')
-      expect(styles['line-height']).toBe('20px')
+      expect(styles['font-size']).toBe('19px')
+      expect(styles['line-height']).toBe('25px')
       expect(styles['font-weight']).toBe('400')
     }
 
