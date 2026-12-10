@@ -322,6 +322,9 @@ describe('mobile happy Path', () => {
 
     await startNowPage.startNowBtnClick()
     await hubPage.getFindMonitoringStationsByLocation.click()
+    await searchPage.getSearchPageHeaderText.waitForDisplayed({
+      timeout: 50000
+    })
     const searchPageHeading = [await searchPage.getSearchPageHeaderText]
 
     const searchPageHeadingProperties = [
