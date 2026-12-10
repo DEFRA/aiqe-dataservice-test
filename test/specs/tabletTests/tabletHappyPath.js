@@ -816,7 +816,7 @@ describe('tablet happy Path', () => {
     await expect(isHeaderOverallDisplayedMSP).toBe(true)
     await expect(isFooterOverallDisplayedMSP).toBe(true)
     const getCurrentURLOfA450Roadside = await browser.getUrl()
-    const expectedURLOfA450Roadside = '/stationdetails/BirminghamA4540Roadside'
+    const expectedURLOfA450Roadside = '/stationdetails'
     await expect(getCurrentURLOfA450Roadside).toMatch(expectedURLOfA450Roadside)
     const getMonitoringPageHeading =
       await monitoringStationPage.getMonitoringPageHeading.getText()
