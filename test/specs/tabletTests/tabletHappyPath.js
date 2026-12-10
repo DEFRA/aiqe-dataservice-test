@@ -483,13 +483,9 @@ describe('tablet happy Path', () => {
     await searchPage.setsearch('birmingham')
     await searchPage.milesOptionClick('5 miles')
     await searchPage.continueBtnClick()
-    await browser.waitUntil(
-      async () => {
-        await new Promise((resolve) => setTimeout(resolve, 3000))
-        return true
-      },
-      { timeout: 3000 }
-    )
+    await disambigurationPage.getDisambigurationPageHeading.waitForDisplayed({
+      timeout: 50000
+    })
 
     // results block
 
@@ -800,13 +796,9 @@ describe('tablet happy Path', () => {
     await locationMonitoringStationListPage
       .getMonitoringStationLink('Birmingham A4540 Roadside')
       .click()
-    await browser.waitUntil(
-      async () => {
-        await new Promise((resolve) => setTimeout(resolve, 3000))
-        return true
-      },
-      { timeout: 3000 }
-    )
+    await monitoringStationPage.getMonitoringPageHeading.waitForDisplayed({
+      timeout: 50000
+    })
 
     // monitoring station page
     const isHeaderOverallDisplayedMSP =
