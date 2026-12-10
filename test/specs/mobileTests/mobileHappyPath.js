@@ -832,8 +832,8 @@ describe('mobile happy Path', () => {
     for (const element of getGoogleMapLink) {
       const styles = await common.getStyles(element, getGoogleMapLinkProperties)
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
-      expect(styles['font-size']).toBe('19px')
-      expect(styles['line-height']).toBe('25px')
+      expect(styles['font-size']).toBe('16px')
+      expect(styles['line-height']).toBe('21px')
       expect(styles['font-weight']).toBe('400')
     }
     const getMonitoringPageHeadingStyles = [
