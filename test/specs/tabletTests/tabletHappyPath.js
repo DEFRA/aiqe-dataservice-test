@@ -1155,11 +1155,11 @@ describe('tablet happy Path', () => {
     for (const element of getVerifiedTag) {
       const styles = await common.getStyles(element, getVerifiedTagsProperties)
       expect(styles['margin-bottom']).toBe('30px')
-      expect(styles['font-size']).toBe('19px')
-      expect(styles['line-height']).toBe('25px')
+      expect(styles['font-size']).toBe('16px')
+      expect(styles['line-height']).toBe('20px')
       expect(styles.color).toBe('rgb(11, 12, 12)')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
-      expect(styles['font-weight']).toBe('700')
+      expect(styles['font-weight']).toBe('400')
     }
 
     const DataCaptureStyles = [
@@ -1184,7 +1184,7 @@ describe('tablet happy Path', () => {
       )
       expect(styles['font-size']).toBe('16px')
       expect(styles['font-weight']).toBe('400')
-      expect(styles['margin-top']).toBe('5px')
+      expect(styles['margin-top']).toBe('4px')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles['text-align']).toBe('left')
     }
@@ -1212,12 +1212,12 @@ describe('tablet happy Path', () => {
         element,
         summaryTableAnnualAverageStylesProperties
       )
-      expect(styles['text-align']).toBe('right')
+      expect(styles['text-align']).toBe('left')
       expect(styles['border-bottom']).toBe('0px none rgb(11, 12, 12)')
       expect(styles.padding).toBe('20px 0px')
       expect(styles['vertical-align']).toBe('middle')
-      expect(styles['font-size']).toBe('19px')
-      expect(styles['line-height']).toBe('25px')
+      expect(styles['font-size']).toBe('16px')
+      expect(styles['line-height']).toBe('20px')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles['border-collapse']).toBe('collapse')
       expect(styles.color).toBe('rgb(11, 12, 12)')
