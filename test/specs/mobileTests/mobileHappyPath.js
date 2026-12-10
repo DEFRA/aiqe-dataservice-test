@@ -1163,7 +1163,7 @@ describe('mobile happy Path', () => {
       const styles = await common.getStyles(element, getVerifiedTagsProperties)
       expect(styles['margin-bottom']).toBe('30px')
       expect(styles['font-size']).toBe('16px')
-      expect(styles['line-height']).toBe('20px')
+      expect(styles['line-height']).toBe('normal')
       expect(styles.color).toBe('rgb(11, 12, 12)')
       expect(styles['font-family']).toBe('"GDS Transport", arial, sans-serif')
       expect(styles['font-weight']).toBe('700')
