@@ -525,7 +525,7 @@ View on Google Maps (opens in new tab)`
     )
     const yearlyTab2026Title =
       await monitoringStationPage.getSumarryTableHeading.getText()
-    const expectedyearlyTab2026Title = 'Air pollution levels in 2026'
+    const expectedyearlyTab2026Title = 'Air pollution summary: 2026'
     await expect(yearlyTab2026Title).toMatch(expectedyearlyTab2026Title)
     const durationTag2026 = await monitoringStationPage.getDurationTag.getText()
     const todaysDate = await monitoringStationPage.getTodayAsDayMonthString()
@@ -570,7 +570,7 @@ View on Google Maps (opens in new tab)`
     )
     const yearlyTab2025Title =
       await monitoringStationPage.getSumarryTableHeading.getText()
-    const expectedyearlyTab2025Title = 'Air pollution levels in 2025'
+    const expectedyearlyTab2025Title = 'Air pollution summary: 2025'
     await expect(yearlyTab2025Title).toMatch(expectedyearlyTab2025Title)
     const durationTag2025 = await monitoringStationPage.getDurationTag.getText()
     const expectedDurationTag2025 = `1 January to 31 December`
@@ -613,7 +613,7 @@ View on Google Maps (opens in new tab)`
     )
     const yearlyTab2024Title =
       await monitoringStationPage.getSumarryTableHeading.getText()
-    const expectedyearlyTab2024Title = 'Air pollution levels in 2024'
+    const expectedyearlyTab2024Title = 'Air pollution summary: 2024'
     await expect(yearlyTab2024Title).toMatch(expectedyearlyTab2024Title)
     const durationTag2024 = await monitoringStationPage.getDurationTag.getText()
     const expectedDurationTag2024 = '1 January to 31 December'
@@ -657,7 +657,7 @@ View on Google Maps (opens in new tab)`
     )
     const yearlyTab2023Title =
       await monitoringStationPage.getSumarryTableHeading.getText()
-    const expectedyearlyTab2023Title = 'Air pollution levels in 2023'
+    const expectedyearlyTab2023Title = 'Air pollution summary: 2023'
     await expect(yearlyTab2023Title).toMatch(expectedyearlyTab2023Title)
     const durationTag2023 = await monitoringStationPage.getDurationTag.getText()
     const expectedDurationTag2023 = '1 January to 31 December'
@@ -700,7 +700,7 @@ View on Google Maps (opens in new tab)`
     )
     const yearlyTab2022Title =
       await monitoringStationPage.getSumarryTableHeading.getText()
-    const expectedyearlyTab2022Title = 'Air pollution levels in 2022'
+    const expectedyearlyTab2022Title = 'Air pollution summary: 2022'
     await expect(yearlyTab2022Title).toMatch(expectedyearlyTab2022Title)
     const durationTag2022 = await monitoringStationPage.getDurationTag.getText()
     const expectedDurationTag2022 = '1 January to 31 December'
@@ -743,7 +743,7 @@ View on Google Maps (opens in new tab)`
     )
     const yearlyTab2021Title =
       await monitoringStationPage.getSumarryTableHeading.getText()
-    const expectedyearlyTab2021Title = 'Air pollution levels in 2021'
+    const expectedyearlyTab2021Title = 'Air pollution summary: 2021'
     await expect(yearlyTab2021Title).toMatch(expectedyearlyTab2021Title)
     const durationTag2021 = await monitoringStationPage.getDurationTag.getText()
     const expectedDurationTag2021 = '1 January to 31 December'
@@ -786,7 +786,7 @@ View on Google Maps (opens in new tab)`
     )
     const yearlyTab2020Title =
       await monitoringStationPage.getSumarryTableHeading.getText()
-    const expectedyearlyTab2020Title = 'Air pollution levels in 2020'
+    const expectedyearlyTab2020Title = 'Air pollution summary: 2020'
     await expect(yearlyTab2020Title).toMatch(expectedyearlyTab2020Title)
     const durationTag2020 = await monitoringStationPage.getDurationTag.getText()
     const expectedDurationTag2020 = '1 January to 31 December'
@@ -829,7 +829,7 @@ View on Google Maps (opens in new tab)`
     )
     const yearlyTab2019Title =
       await monitoringStationPage.getSumarryTableHeading.getText()
-    const expectedyearlyTab2019Title = 'Air pollution levels in 2019'
+    const expectedyearlyTab2019Title = 'Air pollution summary: 2019'
     await expect(yearlyTab2019Title).toMatch(expectedyearlyTab2019Title)
     const durationTag2019 = await monitoringStationPage.getDurationTag.getText()
     const expectedDurationTag2019 = '1 January to 31 December'
@@ -872,7 +872,7 @@ View on Google Maps (opens in new tab)`
     )
     const yearlyTab2018Title =
       await monitoringStationPage.getSumarryTableHeading.getText()
-    const expectedyearlyTab2018Title = 'Air pollution levels in 2018'
+    const expectedyearlyTab2018Title = 'Air pollution summary: 2018'
     await expect(yearlyTab2018Title).toMatch(expectedyearlyTab2018Title)
     const durationTag2018 = await monitoringStationPage.getDurationTag.getText()
     const expectedDurationTag2018 = '1 January to 31 December'
